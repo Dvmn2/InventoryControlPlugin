@@ -1,5 +1,8 @@
 package net.dvmn2.inventorycontrolplugin.model;
 
+import net.dvmn2.inventorycontrolplugin.api.EquipmentPart;
+import net.dvmn2.inventorycontrolplugin.api.SlotRestrictions;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -26,8 +29,8 @@ public final class SlotLayout {
     /** Number of storage slots (hotbar + main inventory). */
     public static final int MAX_SLOTS = HOTBAR_SIZE + MAIN_SIZE;
 
-    public static final int OFFHAND_SLOT = 40;
-    public static final int LAST_SLOT = OFFHAND_SLOT;
+    public static final int OFFHAND_SLOT = SlotRestrictions.MAX_SLOT;
+    public static final int LAST_SLOT = SlotRestrictions.MAX_SLOT;
 
     /** Storage slots in opening order. Also the order in which displaced items are placed. */
     private static final List<Integer> STORAGE_ORDER = buildStorageOrder();

@@ -1,7 +1,7 @@
 package net.dvmn2.inventorycontrolplugin.storage;
 
+import net.dvmn2.inventorycontrolplugin.api.SlotRestrictions;
 import net.dvmn2.inventorycontrolplugin.model.CraftingCell;
-import net.dvmn2.inventorycontrolplugin.model.PlayerLimits;
 import net.dvmn2.inventorycontrolplugin.model.SlotLayout;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -12,7 +12,14 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -52,8 +59,8 @@ public final class LimitsStore {
     /**
      * Loads all player records; invalid entries are skipped with a warning.
      */
-    public Map<UUID, PlayerLimits> load() {
-        Map<UUID, PlayerLimits> result = new HashMap<>();
+    public Map<UUID, SlotRestrictions> load() {
+        Map<UUID, SlotRestrictions> result = new HashMap<>();
         if (!Files.exists(file)) {
             return result;
         }
@@ -83,14 +90,14 @@ public final class LimitsStore {
      * @param snapshot immutable state to write
      * @return false if the write failed; true if it succeeded or a newer snapshot was already written
      */
-    public synchronized boolean write(long version, Map<UUID, PlayerLimits> snapshot) {
+    public synchronized boolean write(long version, Map<UUID, SlotRestrictions> snapshot) {
         if (version <= lastWrittenVersion) {
             return true;
         }
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.set("version", FORMAT_VERSION);
-        Map<UUID, PlayerLimits> sorted = new TreeMap<>(snapshot);
-        for (Map.Entry<UUID, PlayerLimits> entry : sorted.entrySet()) {
+        Map<UUID, SlotRestrictions> sorted = new TreeMap<>(snapshot);
+        for (Map.Entry<UUID, SlotRestrictions> entry : sorted.entrySet()) {
             String base = "players." + entry.getKey();
             yaml.set(base + ".locked-cells", new ArrayList<>(new TreeSet<>(entry.getValue().lockedCells())));
             yaml.set(base + ".locked-crafting-cells",
@@ -106,7 +113,7 @@ public final class LimitsStore {
         }
     }
 
-    private void readPlayer(ConfigurationSection players, String key, Map<UUID, PlayerLimits> result) {
+    private void readPlayer(ConfigurationSection players, String key, Map<UUID, SlotRestrictions> result) {
         UUID uuid;
         try {
             uuid = UUID.fromString(key);
@@ -135,11 +142,11 @@ public final class LimitsStore {
                 log.warning(file.getFileName() + ": invalid crafting cell " + id + " of " + key);
             }
         }
-        PlayerLimits limits = new PlayerLimits(
+        SlotRestrictions limits = new SlotRestrictions(
                 Set.copyOf(cells),
                 Set.copyOf(craftingCells)
         );
-        if (!limits.isDefault()) {
+        if (!limits.isNone()) {
             result.put(uuid, limits);
         }
     }

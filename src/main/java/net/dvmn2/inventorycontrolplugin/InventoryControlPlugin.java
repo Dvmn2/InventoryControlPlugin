@@ -1,10 +1,12 @@
 package net.dvmn2.inventorycontrolplugin;
 
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import net.dvmn2.inventorycontrolplugin.api.InventoryControlApi;
 import net.dvmn2.inventorycontrolplugin.command.InventoryControlCommand;
 import net.dvmn2.inventorycontrolplugin.gui.SlotOverviewGui;
 import net.dvmn2.inventorycontrolplugin.gui.SlotOverviewGuiListener;
 import net.dvmn2.inventorycontrolplugin.storage.LimitsStore;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -34,6 +36,9 @@ public final class InventoryControlPlugin extends JavaPlugin {
         InventoryControlCommand command = new InventoryControlCommand(this, limits, inventories);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
                 event.registrar().register(command.build(), "Control which inventory slots a player can use"));
+
+        getServer().getServicesManager().register(InventoryControlApi.class,
+                new InventoryControlApiImpl(limits, inventories), this, ServicePriority.Normal);
 
         limits.start();
         inventories.start();

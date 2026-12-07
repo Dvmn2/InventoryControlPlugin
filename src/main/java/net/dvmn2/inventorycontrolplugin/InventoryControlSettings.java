@@ -1,9 +1,9 @@
 package net.dvmn2.inventorycontrolplugin;
 
+import org.bukkit.configuration.ConfigurationSection;
+
 import java.util.Locale;
 import java.util.logging.Logger;
-
-import org.bukkit.configuration.ConfigurationSection;
 
 /**
  * Immutable snapshot of {@code config.yml}.

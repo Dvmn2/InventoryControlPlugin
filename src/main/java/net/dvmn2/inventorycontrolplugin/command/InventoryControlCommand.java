@@ -1,11 +1,5 @@
 package net.dvmn2.inventorycontrolplugin.command;
 
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
-
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -23,15 +17,25 @@ import net.dvmn2.inventorycontrolplugin.InventoryManager;
 import net.dvmn2.inventorycontrolplugin.Lang;
 import net.dvmn2.inventorycontrolplugin.LimitsManager;
 import net.dvmn2.inventorycontrolplugin.Permissions;
+import net.dvmn2.inventorycontrolplugin.api.ChangeResult;
+import net.dvmn2.inventorycontrolplugin.api.EquipmentPart;
+import net.dvmn2.inventorycontrolplugin.api.PlayerLimitsChangeEvent.Cause;
 import net.dvmn2.inventorycontrolplugin.gui.SlotOverviewGui;
 import net.dvmn2.inventorycontrolplugin.model.CraftingCell;
-import net.dvmn2.inventorycontrolplugin.model.EquipmentPart;
 import net.dvmn2.inventorycontrolplugin.model.SlotLayout;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 /**
  * The {@code /inventorycontrol} command.
@@ -57,6 +61,11 @@ public final class InventoryControlCommand {
     private static final String ARG_SLOT = "slot";
     private static final String ARG_PART = "part";
     private static final String ARG_CELL = "cell";
+
+    private static final String SELECTOR_ARMOR = "armor";
+    private static final String SELECTOR_ALL = "all";
+    private static final List<EquipmentPart> ARMOR = List.of(
+            EquipmentPart.HELMET, EquipmentPart.CHESTPLATE, EquipmentPart.LEGGINGS, EquipmentPart.BOOTS);
 
     private static final String LITERAL_LOCK = "lock";
     private static final String LITERAL_UNLOCK = "unlock";
@@ -143,8 +152,9 @@ public final class InventoryControlCommand {
         List<Player> targets = resolveTargets(ctx, ARG_PLAYERS);
         int amount = IntegerArgumentType.getInteger(ctx, ARG_AMOUNT);
         for (Player target : targets) {
-            limits.setSlots(target.getUniqueId(), amount);
-            inventories.enforce(target);
+            if (!report(sender, target, limits.setSlots(target.getUniqueId(), amount, Cause.COMMAND))) {
+                continue;
+            }
             sender.sendMessage(Lang.get(Lang.Key.SET_SUCCESS, sender,
                     player(target),
                     number("amount", amount),
@@ -158,8 +168,9 @@ public final class InventoryControlCommand {
         List<Player> targets = resolveTargets(ctx, ARG_PLAYERS);
         int slot = IntegerArgumentType.getInteger(ctx, ARG_SLOT);
         for (Player target : targets) {
-            limits.setCellLocked(target.getUniqueId(), slot, lock);
-            inventories.enforce(target);
+            if (!report(sender, target, limits.setCellLocked(target.getUniqueId(), slot, lock, Cause.COMMAND))) {
+                continue;
+            }
             sender.sendMessage(Lang.get(lock ? Lang.Key.CELL_LOCKED : Lang.Key.CELL_UNLOCKED, sender,
                     player(target), number("cell", slot)));
         }
@@ -169,18 +180,19 @@ public final class InventoryControlCommand {
     private int equip(CommandContext<CommandSourceStack> ctx, boolean open) {
         CommandSender sender = ctx.getSource().getSender();
         String selector = StringArgumentType.getString(ctx, ARG_PART);
-        List<EquipmentPart> parts = EquipmentPart.parseSelector(selector);
+        List<EquipmentPart> parts = parseSelector(selector);
         if (parts.isEmpty()) {
             sender.sendMessage(Lang.get(Lang.Key.UNKNOWN_PART, sender,
                     Placeholder.unparsed("part", selector),
-                    Placeholder.unparsed("available", String.join(", ", EquipmentPart.selectorNames()))));
+                    Placeholder.unparsed("available", String.join(", ", selectorNames()))));
             return 0;
         }
         List<Player> targets = resolveTargets(ctx, ARG_PLAYERS);
         String names = parts.stream().map(EquipmentPart::getId).collect(Collectors.joining(", "));
         for (Player target : targets) {
-            limits.setPartsOpen(target.getUniqueId(), parts, open);
-            inventories.enforce(target);
+            if (!report(sender, target, limits.setPartsOpen(target.getUniqueId(), parts, open, Cause.COMMAND))) {
+                continue;
+            }
             sender.sendMessage(Lang.get(open ? Lang.Key.EQUIP_OPENED : Lang.Key.EQUIP_CLOSED, sender,
                     player(target), Placeholder.unparsed("parts", names)));
         }
@@ -192,8 +204,10 @@ public final class InventoryControlCommand {
         List<Player> targets = resolveTargets(ctx, ARG_PLAYERS);
         int cellId = IntegerArgumentType.getInteger(ctx, ARG_CELL);
         for (Player target : targets) {
-            limits.setCraftingCellLocked(target.getUniqueId(), cellId, lock);
-            inventories.enforce(target);
+            if (!report(sender, target,
+                    limits.setCraftingCellLocked(target.getUniqueId(), cellId, lock, Cause.COMMAND))) {
+                continue;
+            }
             sender.sendMessage(Lang.get(lock ? Lang.Key.CRAFTING_CELL_LOCKED : Lang.Key.CRAFTING_CELL_UNLOCKED,
                     sender, player(target), number("cell", cellId)));
         }
@@ -228,14 +242,66 @@ public final class InventoryControlCommand {
         CommandSender sender = ctx.getSource().getSender();
         List<Player> targets = resolveTargets(ctx, ARG_PLAYERS);
         for (Player target : targets) {
-            limits.reset(target.getUniqueId());
-            inventories.enforce(target);
+            if (!report(sender, target, limits.reset(target.getUniqueId(), Cause.COMMAND))) {
+                continue;
+            }
             sender.sendMessage(Lang.get(Lang.Key.RESET_SUCCESS, sender, player(target)));
         }
         return targets.size();
     }
 
     // ---------- Helpers ----------
+
+    /**
+     * Applies the outcome of a change: re-enforces the inventory of the target on success, tells the sender when
+     * a listener vetoed the change.
+     *
+     * @return true if the change was applied
+     */
+    private boolean report(CommandSender sender, Player target, ChangeResult result) {
+        return switch (result) {
+            case SUCCESS -> {
+                inventories.enforce(target);
+                yield true;
+            }
+            case CANCELLED -> {
+                sender.sendMessage(Lang.get(Lang.Key.CHANGE_CANCELLED, sender, player(target)));
+                yield false;
+            }
+        };
+    }
+
+    /**
+     * Parses one part name, {@code armor} (four armor parts) or {@code all} (everything including the offhand).
+     *
+     * @return the selected parts, or an empty list if the argument is not recognised
+     */
+    private static List<EquipmentPart> parseSelector(String selector) {
+        String key = selector.toLowerCase(Locale.ROOT);
+        if (key.equals(SELECTOR_ARMOR)) {
+            return ARMOR;
+        }
+        if (key.equals(SELECTOR_ALL)) {
+            return List.of(EquipmentPart.values());
+        }
+        for (EquipmentPart part : EquipmentPart.values()) {
+            if (part.getId().equals(key)) {
+                return List.of(part);
+            }
+        }
+        return List.of();
+    }
+
+    /** Returns every valid selector, for suggestions and error messages. */
+    private static List<String> selectorNames() {
+        List<String> names = new ArrayList<>();
+        for (EquipmentPart part : EquipmentPart.values()) {
+            names.add(part.getId());
+        }
+        names.add(SELECTOR_ARMOR);
+        names.add(SELECTOR_ALL);
+        return names;
+    }
 
     private void sendRestrictions(CommandSender sender, Player target) {
         UUID uuid = target.getUniqueId();
@@ -293,7 +359,7 @@ public final class InventoryControlCommand {
     private CompletableFuture<Suggestions> suggestParts(CommandContext<CommandSourceStack> ctx,
                                                         SuggestionsBuilder builder) {
         String typed = builder.getRemainingLowerCase();
-        for (String name : EquipmentPart.selectorNames()) {
+        for (String name : selectorNames()) {
             if (name.startsWith(typed)) {
                 builder.suggest(name);
             }

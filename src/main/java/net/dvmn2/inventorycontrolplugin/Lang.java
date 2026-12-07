@@ -1,14 +1,14 @@
 package net.dvmn2.inventorycontrolplugin;
 
-import java.util.EnumMap;
-import java.util.Locale;
-import java.util.Map;
-
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+
+import java.util.EnumMap;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Player-visible messages in Russian and English, written in MiniMessage.
@@ -39,6 +39,7 @@ public final class Lang {
         GET_LOCKED_CELLS_NONE,
         GET_CRAFTING_CELLS_LOCKED,
         GET_CRAFTING_CELLS_NONE,
+        CHANGE_CANCELLED,
         GUI_TITLE,
         KICK_NO_MOD
     }
@@ -111,6 +112,9 @@ public final class Lang {
         put(Key.GET_CRAFTING_CELLS_NONE,
                 "<gray>У <yellow><player></yellow> все ячейки крафта открыты.",
                 "<gray>All crafting cells of <yellow><player></yellow> are open.");
+        put(Key.CHANGE_CANCELLED,
+                "<red>Изменение ограничений игрока <yellow><player></yellow> отменено другим плагином.",
+                "<red>The change of <yellow><player></yellow>'s restrictions was cancelled by another plugin.");
         put(Key.GUI_TITLE,
                 "Ячейки: <player>",
                 "Cells: <player>");

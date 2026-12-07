@@ -1,13 +1,13 @@
 package net.dvmn2.inventorycontrolplugin.model;
 
+import net.dvmn2.inventorycontrolplugin.util.Wire;
+
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Collection;
 import java.util.List;
-
-import net.dvmn2.inventorycontrolplugin.util.Wire;
 
 /**
  * S2C {@code dvmn2:ic_locked}: the slots and crafting cells the client must draw as locked.

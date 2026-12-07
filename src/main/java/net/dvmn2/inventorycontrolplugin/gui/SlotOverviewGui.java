@@ -1,13 +1,11 @@
 package net.dvmn2.inventorycontrolplugin.gui;
 
-import java.util.Arrays;
-import java.util.Set;
-import java.util.UUID;
-
 import net.dvmn2.inventorycontrolplugin.Lang;
 import net.dvmn2.inventorycontrolplugin.LimitsManager;
+import net.dvmn2.inventorycontrolplugin.api.ChangeResult;
+import net.dvmn2.inventorycontrolplugin.api.EquipmentPart;
+import net.dvmn2.inventorycontrolplugin.api.PlayerLimitsChangeEvent.Cause;
 import net.dvmn2.inventorycontrolplugin.model.CraftingCell;
-import net.dvmn2.inventorycontrolplugin.model.EquipmentPart;
 import net.dvmn2.inventorycontrolplugin.model.SlotLayout;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -18,6 +16,11 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Arrays;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Interactive overview of a player's cells as a double chest (54 slots). Red glass is a locked cell, green
@@ -47,7 +50,7 @@ public final class SlotOverviewGui {
 
     /** Opens the overview of {@code target} for {@code admin}. */
     public static void open(LimitsManager limits, Player admin, Player target) {
-        SlotOverviewHolder holder = new SlotOverviewHolder(target.getUniqueId());
+        SlotOverviewHolder holder = new SlotOverviewHolder(target.getUniqueId(), target.getName());
         Component title = Lang.get(Lang.Key.GUI_TITLE, admin, Placeholder.unparsed("player", target.getName()));
         Inventory inventory = Bukkit.createInventory(holder, SIZE, title);
         holder.setInventory(inventory);
@@ -77,22 +80,20 @@ public final class SlotOverviewGui {
     /**
      * Toggles the cell under the given raw slot of the overview window.
      *
-     * @return true if a cell was toggled, false for decorations and slots outside the window
+     * @return the outcome of the change, or {@code null} for decorations and slots outside the window
      */
-    public static boolean toggle(LimitsManager limits, UUID targetUuid, int rawSlot) {
+    public static @Nullable ChangeResult toggle(LimitsManager limits, UUID targetUuid, int rawSlot) {
         if (rawSlot < 0 || rawSlot >= LAYOUT.length || LAYOUT[rawSlot] == PLACEHOLDER) {
-            return false;
+            return null;
         }
         int value = LAYOUT[rawSlot];
         if (value >= CRAFT_BASE) {
             int cellId = value - CRAFT_BASE;
             boolean locked = limits.getLockedCraftingCells(targetUuid).contains(cellId);
-            limits.setCraftingCellLocked(targetUuid, cellId, !locked);
-        } else {
-            boolean locked = limits.getLockedCells(targetUuid).contains(value);
-            limits.setCellLocked(targetUuid, value, !locked);
+            return limits.setCraftingCellLocked(targetUuid, cellId, !locked, Cause.GUI);
         }
-        return true;
+        boolean locked = limits.getLockedCells(targetUuid).contains(value);
+        return limits.setCellLocked(targetUuid, value, !locked, Cause.GUI);
     }
 
     /** Closes every open overview window; called on shutdown so no window outlives its listener. */

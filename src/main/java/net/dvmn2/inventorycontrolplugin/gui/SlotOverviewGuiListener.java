@@ -1,8 +1,12 @@
 package net.dvmn2.inventorycontrolplugin.gui;
 
 import net.dvmn2.inventorycontrolplugin.InventoryManager;
+import net.dvmn2.inventorycontrolplugin.Lang;
 import net.dvmn2.inventorycontrolplugin.LimitsManager;
+import net.dvmn2.inventorycontrolplugin.api.ChangeResult;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -37,12 +41,22 @@ public final class SlotOverviewGuiListener implements Listener {
         if (event.getClickedInventory() != event.getView().getTopInventory()) {
             return;
         }
-        if (!SlotOverviewGui.toggle(limits, holder.getTargetUuid(), event.getRawSlot())) {
+        ChangeResult result = SlotOverviewGui.toggle(limits, holder.getTargetUuid(), event.getRawSlot());
+        if (result == null) {
             return;
         }
-        Player target = Bukkit.getPlayer(holder.getTargetUuid());
-        if (target != null) {
-            inventories.enforce(target);
+        switch (result) {
+            case SUCCESS -> {
+                Player target = Bukkit.getPlayer(holder.getTargetUuid());
+                if (target != null) {
+                    inventories.enforce(target);
+                }
+            }
+            case CANCELLED -> {
+                HumanEntity admin = event.getWhoClicked();
+                admin.sendMessage(Lang.get(Lang.Key.CHANGE_CANCELLED, admin,
+                        Placeholder.unparsed("player", holder.getTargetName())));
+            }
         }
         SlotOverviewGui.render(holder.getInventory(), holder.getTargetUuid(), limits);
     }

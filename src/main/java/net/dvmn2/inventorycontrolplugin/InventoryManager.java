@@ -1,13 +1,5 @@
 package net.dvmn2.inventorycontrolplugin;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.Supplier;
-
 import net.dvmn2.inventorycontrolplugin.model.CraftingCell;
 import net.dvmn2.inventorycontrolplugin.model.LockedSlotsPacket;
 import net.dvmn2.inventorycontrolplugin.model.SlotLayout;
@@ -20,6 +12,14 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Keeps every online player's inventory consistent with their restrictions and tells the client mod

@@ -2,8 +2,8 @@ package net.dvmn2.inventorycontrolplugin;
 
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Equippable;
+import net.dvmn2.inventorycontrolplugin.api.EquipmentPart;
 import net.dvmn2.inventorycontrolplugin.model.CraftingCell;
-import net.dvmn2.inventorycontrolplugin.model.EquipmentPart;
 import net.dvmn2.inventorycontrolplugin.model.LockedSlotsPacket;
 import net.dvmn2.inventorycontrolplugin.model.SlotLayout;
 import org.bukkit.entity.Player;

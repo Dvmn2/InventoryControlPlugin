@@ -1,5 +1,6 @@
 package net.dvmn2.inventorycontrolplugin.model;
 
+import net.dvmn2.inventorycontrolplugin.api.SlotRestrictions;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -21,8 +22,8 @@ public enum CraftingCell {
     BOTTOM_RIGHT(4, 4),
     RESULT(5, 0);
 
-    public static final int MIN_ID = 1;
-    public static final int MAX_ID = 5;
+    public static final int MIN_ID = SlotRestrictions.MIN_CRAFTING_CELL;
+    public static final int MAX_ID = SlotRestrictions.MAX_CRAFTING_CELL;
 
     private final int id;
     private final int rawSlot;
