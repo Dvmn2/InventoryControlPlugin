@@ -75,7 +75,8 @@ Rules:
 - All methods MUST be called from the main thread.
 - A change that would not alter anything returns `SUCCESS` and fires no event.
 - A change fires the event first; if a listener cancels it nothing is stored and the result is `CANCELLED`. This also applies to the command and the overview window, which tell the administrator that another plugin vetoed the change.
-- `getRestrictions` returns the stored state. `isSlotUnlocked(Player, slot)` is the effective state: creative mode and `inventorycontrol.bypass` always unlock.
+- `getRestrictions` returns the stored state. `getEffectiveRestrictions` returns the stored state united with every layer. `isSlotUnlocked(Player, slot)` is the effective state: creative mode and `inventorycontrol.bypass` always unlock.
+- Layers (`setLayer`, `clearLayer`) let a plugin lock slots without overwriting the stored state or the layers of other plugins. A layer is identified by a source id (`[a-z0-9_-]{1,32}`), lives in memory only and fires no `PlayerLimitsChangeEvent`; its owner sets it again after a restart and on join. The enforcement, the mod packet, `/inventorycontrol get` and the overview window use the effective state.
 - A slot outside 0..40, a crafting cell outside 1..5 or a slot count outside 0..36 throws `IllegalArgumentException`.
 
 ## Protocol
@@ -116,6 +117,7 @@ players:
 - Creative mode and `inventorycontrol.bypass` bypass every restriction; the mod receives an empty state for them.
 - `/inventorycontrol set` is a bulk edit of the same locked-cell set that `cell` edits; there is no separate limit value.
 - Command arguments use `ArgumentTypes.players()`, so selectors such as `@a` work; `gui` takes a single player and uses the command executor as the viewer.
+- The overview window shows effective locks but edits only the stored state: opening a cell that a layer locks does not unlock it. `LimitsManager` keeps layers in a separate map and never writes them to `players.yml`.
 - Messages with dynamic values MUST use `TagResolver` placeholders, never string concatenation.
 
 ## License

@@ -118,4 +118,36 @@ public interface InventoryControlApi {
      * @return {@link ChangeResult#SUCCESS} or {@link ChangeResult#CANCELLED}
      */
     ChangeResult reset(UUID playerId);
+
+    /**
+     * Returns the stored restrictions united with the layers of every source: what the player actually cannot use.
+     * Unlike {@link #isSlotUnlocked}, game mode and permissions are not considered.
+     *
+     * @param playerId UUID of the player
+     * @return the effective restrictions; {@link SlotRestrictions#none()} if there are none
+     */
+    SlotRestrictions getEffectiveRestrictions(UUID playerId);
+
+    /**
+     * Sets the restrictions of one source. A layer is united with the stored restrictions and with the layers of
+     * other sources, so a plugin can lock slots without overwriting what an administrator or another plugin set.
+     * Layers are kept in memory only and fire no {@link PlayerLimitsChangeEvent}; the owner must set its layer
+     * again after a restart and when the player joins. Empty restrictions remove the layer. Applied to an online
+     * player immediately.
+     *
+     * @param playerId     UUID of the player
+     * @param source       id of the layer owner, {@code [a-z0-9_-]{1,32}}, e.g. the plugin name in lowercase
+     * @param restrictions the slots and crafting cells the source locks
+     * @throws IllegalArgumentException if the source id has an invalid format
+     */
+    void setLayer(UUID playerId, String source, SlotRestrictions restrictions);
+
+    /**
+     * Removes the layer of one source. Does nothing if there is none.
+     *
+     * @param playerId UUID of the player
+     * @param source   id of the layer owner, {@code [a-z0-9_-]{1,32}}
+     * @throws IllegalArgumentException if the source id has an invalid format
+     */
+    void clearLayer(UUID playerId, String source);
 }

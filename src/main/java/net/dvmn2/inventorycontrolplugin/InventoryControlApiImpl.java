@@ -85,15 +85,38 @@ public final class InventoryControlApiImpl implements InventoryControlApi {
         return applied(playerId, limits.reset(playerId, Cause.API));
     }
 
+    @Override
+    public SlotRestrictions getEffectiveRestrictions(UUID playerId) {
+        return limits.getEffectiveRestrictions(playerId);
+    }
+
+    @Override
+    public void setLayer(UUID playerId, String source, SlotRestrictions restrictions) {
+        if (limits.setLayer(playerId, source, restrictions)) {
+            enforceIfOnline(playerId);
+        }
+    }
+
+    @Override
+    public void clearLayer(UUID playerId, String source) {
+        if (limits.clearLayer(playerId, source)) {
+            enforceIfOnline(playerId);
+        }
+    }
+
     /** Re-enforces the inventory of the player if the change went through and the player is online. */
     private ChangeResult applied(UUID playerId, ChangeResult result) {
         if (result != ChangeResult.SUCCESS) {
             return result;
         }
+        enforceIfOnline(playerId);
+        return result;
+    }
+
+    private void enforceIfOnline(UUID playerId) {
         Player player = Bukkit.getPlayer(playerId);
         if (player != null) {
             inventories.enforce(player);
         }
-        return result;
     }
 }

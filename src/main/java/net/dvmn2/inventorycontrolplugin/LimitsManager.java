@@ -2,8 +2,8 @@ package net.dvmn2.inventorycontrolplugin;
 
 import net.dvmn2.inventorycontrolplugin.api.ChangeResult;
 import net.dvmn2.inventorycontrolplugin.api.EquipmentPart;
-import net.dvmn2.inventorycontrolplugin.api.PlayerLimitsChangeEvent;
 import net.dvmn2.inventorycontrolplugin.api.PlayerLimitsChangeEvent.Cause;
+import net.dvmn2.inventorycontrolplugin.api.PlayerLimitsChangeEvent;
 import net.dvmn2.inventorycontrolplugin.api.SlotRestrictions;
 import net.dvmn2.inventorycontrolplugin.model.SlotLayout;
 import net.dvmn2.inventorycontrolplugin.storage.LimitsStore;
@@ -19,9 +19,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 
 /**
- * Owns the per-player restrictions and their persistence.
+ * Owns the per-player restrictions and their persistence, plus the in-memory layers of other plugins.
  * <p>
  * Must be used from the server main thread only. Changes mark the state dirty; a periodic task writes a
  * snapshot asynchronously, and {@link #shutdown()} writes the final state synchronously.
@@ -33,12 +34,16 @@ public final class LimitsManager {
 
     private static final long TICKS_PER_SECOND = 20L;
 
+    /** Allowed layer source ids: a short lowercase token, e.g. the name of the calling plugin. */
+    private static final Pattern SOURCE_ID = Pattern.compile("[a-z0-9_-]{1,32}");
+
     /** Period of the dirty-flag check, ticks. */
     private static final long SAVE_INTERVAL_TICKS = 30L * TICKS_PER_SECOND;
 
     private final JavaPlugin plugin;
     private final LimitsStore store;
     private final Map<UUID, SlotRestrictions> values = new HashMap<>();
+    private final Map<UUID, Map<String, SlotRestrictions>> layers = new HashMap<>();
 
     private boolean dirty;
     private long snapshotVersion;
@@ -87,14 +92,30 @@ public final class LimitsManager {
         return restrictionsOf(uuid);
     }
 
-    /** Returns the locked PlayerInventory slots (0..40) of the player. The set is immutable. */
-    public Set<Integer> getLockedCells(UUID uuid) {
-        return restrictionsOf(uuid).lockedCells();
+    /** Returns the stored restrictions united with every layer of the player. */
+    public SlotRestrictions getEffectiveRestrictions(UUID uuid) {
+        SlotRestrictions base = restrictionsOf(uuid);
+        Map<String, SlotRestrictions> own = layers.get(uuid);
+        if (own == null) {
+            return base;
+        }
+        Set<Integer> cells = new HashSet<>(base.lockedCells());
+        Set<Integer> crafting = new HashSet<>(base.lockedCraftingCells());
+        for (SlotRestrictions layer : own.values()) {
+            cells.addAll(layer.lockedCells());
+            crafting.addAll(layer.lockedCraftingCells());
+        }
+        return new SlotRestrictions(cells, crafting);
     }
 
-    /** Returns the locked crafting cell ids (1..5) of the player. The set is immutable. */
+    /** Returns the effective locked PlayerInventory slots (0..40) of the player. The set is immutable. */
+    public Set<Integer> getLockedCells(UUID uuid) {
+        return getEffectiveRestrictions(uuid).lockedCells();
+    }
+
+    /** Returns the effective locked crafting cell ids (1..5) of the player. The set is immutable. */
     public Set<Integer> getLockedCraftingCells(UUID uuid) {
-        return restrictionsOf(uuid).lockedCraftingCells();
+        return getEffectiveRestrictions(uuid).lockedCraftingCells();
     }
 
     /** Returns the number of currently open storage slots (hotbar + main inventory). */
@@ -199,12 +220,54 @@ public final class LimitsManager {
         });
     }
 
+    /**
+     * Sets the layer of one source. A layer is united with the stored restrictions and with the layers of other
+     * sources; it is kept in memory only, so its owner must set it again after a restart. Empty restrictions
+     * remove the layer.
+     *
+     * @return true if the effective state may have changed
+     * @throws IllegalArgumentException if the source id is not {@code [a-z0-9_-]{1,32}}
+     */
+    public boolean setLayer(UUID uuid, String source, SlotRestrictions restrictions) {
+        checkSource(source);
+        if (restrictions.isNone()) {
+            return clearLayer(uuid, source);
+        }
+        SlotRestrictions previous = layers.computeIfAbsent(uuid, key -> new HashMap<>()).put(source, restrictions);
+        return !restrictions.equals(previous);
+    }
+
+    /**
+     * Removes the layer of one source.
+     *
+     * @return true if there was a layer to remove
+     * @throws IllegalArgumentException if the source id is not {@code [a-z0-9_-]{1,32}}
+     */
+    public boolean clearLayer(UUID uuid, String source) {
+        checkSource(source);
+        Map<String, SlotRestrictions> own = layers.get(uuid);
+        if (own == null) {
+            return false;
+        }
+        boolean removed = own.remove(source) != null;
+        if (own.isEmpty()) {
+            layers.remove(uuid);
+        }
+        return removed;
+    }
+
     /** Removes every restriction of the player. */
     public ChangeResult reset(UUID uuid, Cause cause) {
         return update(uuid, cause, limits -> SlotRestrictions.none());
     }
 
     // ---------- Internals ----------
+
+    private static void checkSource(String source) {
+        if (!SOURCE_ID.matcher(source).matches()) {
+            throw new IllegalArgumentException("Layer source must match [a-z0-9_-]{1,32}: " + source);
+        }
+    }
 
     private SlotRestrictions restrictionsOf(UUID uuid) {
         return values.getOrDefault(uuid, SlotRestrictions.none());
